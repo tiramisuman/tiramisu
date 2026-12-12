@@ -1,0 +1,1423 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIR DEFENSE COMMAND 2.0</title>
+
+<style>
+:root {
+  --bg:#07111b;
+  --panel:#0d1d2b;
+  --line:#24465b;
+  --cyan:#54dfff;
+  --green:#54f0ad;
+  --red:#ff6474;
+  --yellow:#ffd36b;
+  --orange:#ff9d54;
+  --text:#d8eaf3;
+  --muted:#7795a8;
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  padding:12px;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+
+header {
+  max-width:1100px;
+  margin:auto;
+  padding:12px 4px;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+h1 {
+  color:var(--cyan);
+  font-size:19px;
+  letter-spacing:2px;
+  margin:0;
+}
+
+.small {
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:1px;
+  margin-top:5px;
+}
+
+.online {
+  color:var(--green);
+  font-size:11px;
+}
+
+.layout {
+  max-width:1100px;
+  margin:14px auto;
+  display:grid;
+  grid-template-columns:minmax(0,1.4fr) minmax(230px,.8fr);
+  gap:12px;
+}
+
+.panel {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:12px;
+  min-width:0;
+}
+
+.panel-title {
+  color:var(--cyan);
+  font-size:11px;
+  letter-spacing:1.5px;
+  margin-bottom:12px;
+}
+
+.radar-wrap {
+  max-width:580px;
+  width:100%;
+  margin:auto;
+}
+
+canvas {
+  display:block;
+  width:100%;
+  touch-action:manipulation;
+}
+
+.stats {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:8px;
+  margin-top:12px;
+}
+
+.stat {
+  background:#10283a;
+  padding:10px;
+  border-radius:6px;
+  min-width:0;
+}
+
+.label {
+  color:var(--muted);
+  font-size:10px;
+}
+
+.value {
+  display:block;
+  color:white;
+  font-size:19px;
+  font-weight:bold;
+  margin-top:6px;
+  overflow-wrap:anywhere;
+}
+
+.controls {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:8px;
+  margin-top:12px;
+}
+
+button,select {
+  width:100%;
+  padding:11px 7px;
+  background:#102e43;
+  border:1px solid #32718d;
+  border-radius:6px;
+  color:var(--cyan);
+  font-size:12px;
+  cursor:pointer;
+}
+
+button:active { background:#23516b; }
+
+button.active {
+  background:#145a66;
+  border-color:var(--cyan);
+}
+
+button.fire {
+  background:#641d2a;
+  border-color:var(--red);
+  color:#ffb4bc;
+  font-weight:bold;
+}
+
+button.fire:disabled {
+  opacity:.4;
+  cursor:not-allowed;
+}
+
+select { margin-top:7px; }
+
+.target-list {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  max-height:260px;
+  overflow-y:auto;
+}
+
+.target-item {
+  text-align:left;
+  background:#102435;
+  border:1px solid #244357;
+  padding:10px;
+  border-radius:5px;
+}
+
+.target-item.selected {
+  border-color:var(--cyan);
+  background:#16364a;
+}
+
+.hostile { color:var(--red); }
+.friendly { color:var(--green); }
+.unknown { color:var(--yellow); }
+.evading { color:var(--orange); }
+
+.alert {
+  padding:12px;
+  background:#132b3c;
+  border-left:3px solid var(--green);
+  font-size:12px;
+  min-height:42px;
+  margin-top:10px;
+  overflow-wrap:anywhere;
+}
+
+.alert.warning {
+  border-color:var(--red);
+  color:var(--red);
+}
+
+.alert.success {
+  border-color:var(--green);
+  color:var(--green);
+}
+
+.bar {
+  height:7px;
+  background:#183247;
+  border-radius:5px;
+  overflow:hidden;
+  margin-top:8px;
+}
+
+.bar-fill {
+  height:100%;
+  width:100%;
+  background:var(--green);
+  transition:width .2s;
+}
+
+.footer {
+  max-width:1100px;
+  margin:15px auto;
+  text-align:center;
+  color:var(--muted);
+  font-size:10px;
+}
+
+@media(max-width:650px) {
+  .layout { grid-template-columns:1fr; }
+  h1 { font-size:16px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>AIR DEFENSE COMMAND</h1>
+    <div class="small">DIGITAL AIR DEFENSE / VERSION 2.0</div>
+  </div>
+  <div class="online">● ONLINE</div>
+</header>
+
+<main class="layout">
+
+<!-- RADAR -->
+
+<section class="panel">
+  <div class="panel-title">
+    01 / 360° SURVEILLANCE RADAR
+  </div>
+
+  <div class="radar-wrap">
+    <canvas id="radar" width="600" height="600"></canvas>
+  </div>
+
+  <div class="stats">
+
+    <div class="stat">
+      <span class="label">CONTACTS</span>
+      <span class="value" id="contacts">0</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">RADAR MODE</span>
+      <span class="value" id="mode">SEARCH</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">MISSILES</span>
+      <span class="value" id="ammo">12 / 12</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">DESTROYED</span>
+      <span class="value" id="destroyed">0</span>
+    </div>
+
+  </div>
+</section>
+
+<!-- CONTROL -->
+
+<section class="panel">
+
+  <div class="panel-title">
+    02 / TARGET INFORMATION
+  </div>
+
+  <div class="stats">
+
+    <div class="stat">
+      <span class="label">TARGET ID</span>
+      <span class="value" id="targetId">NONE</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">IDENTIFICATION</span>
+      <span class="value" id="identity">---</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">DISTANCE</span>
+      <span class="value" id="distance">-- KM</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">SPEED</span>
+      <span class="value" id="speed">-- KM/H</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">HEADING</span>
+      <span class="value" id="heading">---°</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">ALTITUDE</span>
+      <span class="value" id="altitude">--- M</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">FLIGHT STATUS</span>
+      <span class="value" id="flightStatus">---</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">EVASION</span>
+      <span class="value" id="evasion">---</span>
+    </div>
+
+  </div>
+
+  <div class="panel-title" style="margin-top:18px">
+    03 / SYSTEM CONTROL
+  </div>
+
+  <div class="label">DETECTION RANGE</div>
+
+  <select id="rangeSelect">
+    <option value="40">40 KM</option>
+    <option value="80" selected>80 KM</option>
+    <option value="120">120 KM</option>
+    <option value="160">160 KM</option>
+  </select>
+
+  <div class="controls">
+    <button id="searchBtn" class="active">SEARCH</button>
+    <button id="trackBtn">TRACK / LOCK</button>
+    <button id="fireBtn" class="fire">🚀 FIRE MISSILE</button>
+    <button id="addBtn">+ ADD TARGET</button>
+    <button id="removeBtn">REMOVE TARGET</button>
+    <button id="soundBtn">SOUND: OFF</button>
+    <button id="resetBtn">RESET SYSTEM</button>
+  </div>
+
+  <div class="panel-title" style="margin-top:18px">
+    04 / TARGET LIST
+  </div>
+
+  <div class="target-list" id="targetList"></div>
+
+  <div class="panel-title" style="margin-top:18px">
+    05 / COMBAT STATISTICS
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="label">LAUNCHES</span>
+      <span class="value" id="launches">0</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">HITS</span>
+      <span class="value" id="hits">0</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">MISSES</span>
+      <span class="value" id="misses">0</span>
+    </div>
+
+    <div class="stat">
+      <span class="label">HIT RATE</span>
+      <span class="value" id="hitRate">0%</span>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="bar-fill" id="ammoBar"></div>
+  </div>
+
+  <div class="panel-title" style="margin-top:18px">
+    06 / SYSTEM MESSAGE
+  </div>
+
+  <div class="alert" id="alert">
+    SYSTEM NORMAL / SEARCHING
+  </div>
+
+</section>
+
+</main>
+
+<div class="footer">
+AIR DEFENSE COMMAND 2.0 / GAME SIMULATION ONLY
+</div>
+
+<script>
+
+// ======================================
+// SYSTEM
+// ======================================
+
+const canvas = document.getElementById("radar");
+const ctx = canvas.getContext("2d");
+
+const CENTER = 300;
+const RADIUS = 260;
+
+let range = 80;
+let sweep = 0;
+let mode = "SEARCH";
+
+let targets = [];
+let missiles = [];
+
+let selected = null;
+let nextId = 1;
+
+let ammo = 12;
+const maxAmmo = 12;
+
+let destroyedCount = 0;
+let launchCount = 0;
+let hitCount = 0;
+let missCount = 0;
+
+let soundEnabled = false;
+let audioContext = null;
+
+let lastTime = 0;
+let lastUIUpdate = 0;
+
+// ======================================
+// UTILITIES
+// ======================================
+
+function random(min,max) {
+  return min + Math.random() * (max-min);
+}
+
+function clamp(value,min,max) {
+  return Math.max(min,Math.min(max,value));
+}
+
+function getTarget(id) {
+  return targets.find(t => t.id === id);
+}
+
+// ======================================
+// TARGET GENERATION
+// ======================================
+
+function addTarget(type) {
+
+  const kinds = ["HOSTILE","FRIENDLY","UNKNOWN"];
+
+  const kind = type || kinds[
+    Math.floor(Math.random()*kinds.length)
+  ];
+
+  const angle = Math.random()*Math.PI*2;
+
+  const target = {
+
+    id: nextId++,
+
+    angle:angle,
+
+    distance:random(12,range*.85),
+
+    speed:Math.floor(random(300,1100)),
+
+    heading:Math.floor(random(0,360)),
+
+    altitude:Math.floor(random(1500,12000)),
+
+    kind:kind,
+
+    evasive:false,
+
+    evasionTimer:random(3,8),
+
+    evasionDuration:0,
+
+    turnDirection:Math.random()<.5?-1:1,
+
+    drift:random(-.00012,.00012),
+
+    launchCount:0
+
+  };
+
+  targets.push(target);
+
+  updateInterface();
+
+  return target;
+}
+
+// ======================================
+// INITIAL TARGETS
+// ======================================
+
+function initializeTargets() {
+
+  targets = [];
+  missiles = [];
+  nextId = 1;
+
+  addTarget("HOSTILE");
+  addTarget("HOSTILE");
+  addTarget("FRIENDLY");
+  addTarget("UNKNOWN");
+  addTarget("HOSTILE");
+  addTarget("FRIENDLY");
+  addTarget("UNKNOWN");
+
+  selected = null;
+  mode = "SEARCH";
+}
+
+// ======================================
+// TARGET EVASION AI
+// ======================================
+
+function updateTargets(dt) {
+
+  targets.forEach(t => {
+
+    // Normal flight
+    if (!t.evasive) {
+
+      t.evasionTimer -= dt;
+
+      t.angle += t.drift * dt * 60;
+
+      if (t.evasionTimer <= 0) {
+
+        // Friendly and unknown targets can also
+        // perform visual maneuvering in the game.
+        t.evasive = true;
+
+        t.evasionDuration = random(1.8,3.5);
+
+        t.turnDirection =
+          Math.random()<.5 ? -1 : 1;
+
+        if (t.kind === "HOSTILE") {
+          setMessage("WARNING: TARGET T-" + t.id +
+            " PERFORMING EVASIVE MANEUVER", true);
+        }
+      }
+
+    } else {
+
+      // Evasive maneuver
+      t.evasionDuration -= dt;
+
+      t.angle += t.turnDirection * .009 * dt * 60;
+
+      t.distance += Math.sin(Date.now()/300 + t.id) * .035 * dt * 60;
+
+      t.heading += t.turnDirection * 2.5 * dt * 60;
+
+      if (t.evasionDuration <= 0) {
+
+        t.evasive = false;
+        t.evasionTimer = random(3,8);
+
+        t.drift = random(-.00012,.00012);
+
+      }
+    }
+
+    t.distance = clamp(t.distance,2,200);
+
+    t.angle = (t.angle + Math.PI*2) % (Math.PI*2);
+
+    t.heading = (t.heading + 360) % 360;
+
+  });
+
+}
+
+// ======================================
+// RADAR DRAW
+// ======================================
+
+function drawRadar() {
+
+  ctx.clearRect(0,0,600,600);
+
+  ctx.save();
+  ctx.translate(CENTER,CENTER);
+
+  // Background
+  ctx.beginPath();
+  ctx.arc(0,0,RADIUS,0,Math.PI*2);
+
+  ctx.fillStyle="#081b27";
+  ctx.fill();
+
+  ctx.strokeStyle="#24506a";
+  ctx.lineWidth=2;
+  ctx.stroke();
+
+  // Rings
+  for(let i=1;i<=4;i++) {
+
+    ctx.beginPath();
+
+    ctx.arc(
+      0,0,
+      RADIUS*i/4,
+      0,Math.PI*2
+    );
+
+    ctx.strokeStyle="#183b50";
+    ctx.lineWidth=1;
+    ctx.stroke();
+
+    ctx.fillStyle="#67a3ba";
+    ctx.font="12px monospace";
+
+    ctx.fillText(
+      Math.round(range*i/4)+" KM",
+      8,
+      -RADIUS*i/4+15
+    );
+
+  }
+
+  // Direction lines
+  for(let i=0;i<360;i+=30) {
+
+    const a=i*Math.PI/180;
+
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+
+    ctx.lineTo(
+      Math.sin(a)*RADIUS,
+      -Math.cos(a)*RADIUS
+    );
+
+    ctx.strokeStyle="#193b4e";
+    ctx.stroke();
+
+  }
+
+  // Compass
+  const directions=[
+    [0,"N"],
+    [90,"E"],
+    [180,"S"],
+    [270,"W"]
+  ];
+
+  directions.forEach(([deg,label])=>{
+
+    const a=deg*Math.PI/180;
+
+    ctx.fillStyle="#7fcbe3";
+    ctx.font="bold 17px monospace";
+    ctx.textAlign="center";
+
+    ctx.fillText(
+      label,
+      Math.sin(a)*(RADIUS+23),
+      -Math.cos(a)*(RADIUS+23)+6
+    );
+
+  });
+
+  // Sweep
+  const grad=ctx.createRadialGradient(
+    0,0,0,
+    0,0,RADIUS
+  );
+
+  grad.addColorStop(0,"#54dfff00");
+  grad.addColorStop(1,"#54dfff38");
+
+  ctx.save();
+  ctx.rotate(sweep);
+
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.arc(0,0,RADIUS,-.14,0);
+  ctx.closePath();
+
+  ctx.fillStyle=grad;
+  ctx.fill();
+
+  ctx.strokeStyle="#54dfff";
+  ctx.lineWidth=2;
+
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.lineTo(RADIUS,0);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Targets
+  targets.forEach(t=>{
+
+    if(t.distance>range) return;
+
+    const x=Math.sin(t.angle)*
+      (t.distance/range)*RADIUS;
+
+    const y=-Math.cos(t.angle)*
+      (t.distance/range)*RADIUS;
+
+    let color="#ffd36b";
+
+    if(t.kind==="HOSTILE") color="#ff6474";
+    if(t.kind==="FRIENDLY") color="#54f0ad";
+
+    if(t.evasive) color="#ff9d54";
+
+    // Target point
+    ctx.fillStyle=color;
+    ctx.shadowColor=color;
+    ctx.shadowBlur=12;
+
+    ctx.beginPath();
+    ctx.arc(x,y,selected===t.id?7:5,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.shadowBlur=0;
+
+    // Label
+    ctx.fillStyle=color;
+    ctx.font="12px monospace";
+    ctx.textAlign="left";
+
+    ctx.fillText("T"+t.id,x+10,y-9);
+
+    // Evasion marker
+    if(t.evasive) {
+
+      ctx.strokeStyle="#ff9d54";
+      ctx.setLineDash([3,3]);
+
+      ctx.beginPath();
+      ctx.arc(x,y,13,0,Math.PI*2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+
+    }
+
+    // Selected marker
+    if(selected===t.id) {
+
+      ctx.strokeStyle="#ffffff";
+      ctx.lineWidth=1.5;
+
+      ctx.beginPath();
+      ctx.arc(x,y,18,0,Math.PI*2);
+      ctx.stroke();
+
+    }
+
+  });
+
+  // Missiles
+  missiles.forEach(m=>{
+
+    const t=getTarget(m.targetId);
+
+    if(!t) return;
+
+    const tx=Math.sin(t.angle)*
+      (t.distance/range)*RADIUS;
+
+    const ty=-Math.cos(t.angle)*
+      (t.distance/range)*RADIUS;
+
+    const mx=tx*m.progress;
+    const my=ty*m.progress;
+
+    // Trail
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(mx,my);
+
+    ctx.strokeStyle="#ff9d54";
+    ctx.lineWidth=2;
+    ctx.stroke();
+
+    // Missile
+    ctx.fillStyle="#ffffff";
+    ctx.shadowColor="#ff8a45";
+    ctx.shadowBlur=18;
+
+    ctx.beginPath();
+    ctx.arc(mx,my,6,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.shadowBlur=0;
+
+  });
+
+  // Center
+  ctx.fillStyle="#54dfff";
+
+  ctx.beginPath();
+  ctx.arc(0,0,4,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+
+}
+
+// ======================================
+// TARGET SELECTION
+// ======================================
+
+canvas.addEventListener("click",function(e){
+
+  const rect=canvas.getBoundingClientRect();
+
+  const mx=(e.clientX-rect.left)*
+    canvas.width/rect.width-CENTER;
+
+  const my=(e.clientY-rect.top)*
+    canvas.height/rect.height-CENTER;
+
+  let closest=null;
+  let minimum=24;
+
+  targets.forEach(t=>{
+
+    if(t.distance>range) return;
+
+    const x=Math.sin(t.angle)*
+      (t.distance/range)*RADIUS;
+
+    const y=-Math.cos(t.angle)*
+      (t.distance/range)*RADIUS;
+
+    const d=Math.hypot(mx-x,my-y);
+
+    if(d<minimum) {
+      minimum=d;
+      closest=t.id;
+    }
+
+  });
+
+  if(closest!==null) {
+
+    selected=closest;
+    mode="SEARCH";
+
+    updateInterface();
+
+    setMessage("TARGET T-"+selected+" SELECTED");
+
+  }
+
+});
+
+// ======================================
+// INTERFACE
+// ======================================
+
+function updateInterface() {
+
+  const visible=targets.filter(t=>t.distance<=range);
+
+  document.getElementById("contacts").textContent=
+    visible.length;
+
+  document.getElementById("mode").textContent=mode;
+
+  document.getElementById("ammo").textContent=
+    ammo+" / "+maxAmmo;
+
+  document.getElementById("destroyed").textContent=
+    destroyedCount;
+
+  document.getElementById("launches").textContent=
+    launchCount;
+
+  document.getElementById("hits").textContent=
+    hitCount;
+
+  document.getElementById("misses").textContent=
+    missCount;
+
+  const rate=launchCount?
+    Math.round(hitCount/launchCount*100):0;
+
+  document.getElementById("hitRate").textContent=
+    rate+"%";
+
+  document.getElementById("ammoBar").style.width=
+    (ammo/maxAmmo*100)+"%";
+
+  const t=getTarget(selected);
+
+  const values={
+
+    targetId:t?"T-"+t.id:"NONE",
+
+    identity:t?t.kind:"---",
+
+    distance:t?t.distance.toFixed(1)+" KM":"-- KM",
+
+    speed:t?t.speed+" KM/H":"-- KM/H",
+
+    heading:t?Math.round(t.heading)+"°":"---°",
+
+    altitude:t?t.altitude.toLocaleString()+" M":"--- M",
+
+    flightStatus:t?
+      (t.evasive?"EVADING":"NORMAL"):"---",
+
+    evasion:t?
+      (t.evasive?"ACTIVE":"INACTIVE"):"---"
+
+  };
+
+  Object.entries(values).forEach(([id,value])=>{
+
+    document.getElementById(id).textContent=value;
+
+  });
+
+  const identity=document.getElementById("identity");
+
+  identity.className="value";
+
+  if(t) {
+
+    identity.classList.add(
+      t.kind==="HOSTILE"?"hostile":
+      t.kind==="FRIENDLY"?"friendly":"unknown"
+    );
+
+  }
+
+  const evasion=document.getElementById("evasion");
+
+  evasion.className="value";
+
+  if(t && t.evasive) {
+    evasion.classList.add("evading");
+  }
+
+  document.getElementById("searchBtn").classList.toggle(
+    "active",mode==="SEARCH"
+  );
+
+  document.getElementById("trackBtn").classList.toggle(
+    "active",mode==="TRACK"
+  );
+
+  document.getElementById("fireBtn").disabled=
+    ammo<=0;
+
+  const list=document.getElementById("targetList");
+
+  list.innerHTML="";
+
+  targets.forEach(t=>{
+
+    if(t.distance>range) return;
+
+    const button=document.createElement("button");
+
+    button.className="target-item";
+
+    if(selected===t.id) {
+      button.classList.add("selected");
+    }
+
+    const colorClass=
+      t.kind==="HOSTILE"?"hostile":
+      t.kind==="FRIENDLY"?"friendly":"unknown";
+
+    button.innerHTML=
+      "<strong>T-"+t.id+"</strong> / "+
+      '<span class="'+colorClass+'">'+t.kind+"</span><br>"+
+      "<small>"+
+      t.distance.toFixed(1)+" KM / "+
+      t.speed+" KM/H / "+
+      (t.evasive?
+        '<span class="evading">EVADING</span>':
+        "NORMAL")+
+      "</small>";
+
+    button.onclick=()=>{
+
+      selected=t.id;
+      mode="SEARCH";
+
+      updateInterface();
+      setMessage("TARGET T-"+t.id+" SELECTED");
+
+    };
+
+    list.appendChild(button);
+
+  });
+
+}
+
+// ======================================
+// SEARCH / TRACK
+// ======================================
+
+document.getElementById("searchBtn").onclick=()=>{
+
+  mode="SEARCH";
+
+  updateInterface();
+
+  setMessage("SEARCH MODE ACTIVE");
+
+};
+
+document.getElementById("trackBtn").onclick=()=>{
+
+  const t=getTarget(selected);
+
+  if(!t) {
+
+    setMessage("NO TARGET SELECTED",true);
+    return;
+
+  }
+
+  if(t.kind==="FRIENDLY") {
+
+    setMessage("FRIENDLY TARGET - FIRE DISABLED",true);
+    return;
+
+  }
+
+  mode="TRACK";
+
+  updateInterface();
+
+  setMessage("TARGET T-"+t.id+" LOCKED");
+
+};
+
+// ======================================
+// MISSILE SYSTEM
+// ======================================
+
+function fireMissile() {
+
+  const t=getTarget(selected);
+
+  if(mode!=="TRACK" || !t) {
+
+    setMessage("WARNING: TARGET NOT LOCKED",true);
+    return;
+
+  }
+
+  if(t.kind==="FRIENDLY") {
+
+    setMessage("FRIENDLY TARGET - FIRE DISABLED",true);
+    return;
+
+  }
+
+  if(ammo<=0) {
+
+    setMessage("NO MISSILES AVAILABLE",true);
+    return;
+
+  }
+
+  if(missiles.some(m=>m.targetId===t.id)) {
+
+    setMessage("MISSILE ALREADY IN FLIGHT",true);
+    return;
+
+  }
+
+  ammo--;
+  launchCount++;
+  t.launchCount++;
+
+  missiles.push({
+
+    targetId:t.id,
+
+    progress:0,
+
+    // Flight duration in simulation seconds
+    duration:random(2.5,4.5),
+
+    time:0,
+
+    // Game-only randomized accuracy
+    baseAccuracy:random(.68,.88)
+
+  });
+
+  updateInterface();
+
+  setMessage("MISSILE LAUNCHED AT T-"+t.id);
+
+  beep(950,.25);
+
+}
+
+document.getElementById("fireBtn").onclick=fireMissile;
+
+// ======================================
+// MISSILE FLIGHT AND INTERCEPTION
+// ======================================
+
+function updateMissiles(dt) {
+
+  const remaining=[];
+
+  missiles.forEach(m=>{
+
+    const t=getTarget(m.targetId);
+
+    if(!t) return;
+
+    m.time+=dt;
+
+    m.progress=clamp(
+      m.time/m.duration,0,1
+    );
+
+    if(m.progress>=1) {
+
+      // Evasive movement reduces hit probability.
+      const accuracy=m.baseAccuracy*
+        (t.evasive?.35:1);
+
+      const hit=Math.random()<accuracy;
+
+      if(hit) {
+
+        targets=targets.filter(
+          x=>x.id!==t.id
+        );
+
+        destroyedCount++;
+        hitCount++;
+
+        if(selected===t.id) {
+
+          selected=null;
+          mode="SEARCH";
+
+        }
+
+        setMessage(
+          "INTERCEPTION SUCCESS! T-"+t.id+" DESTROYED"
+        ,"success");
+
+        beep(180,.4);
+
+      } else {
+
+        missCount++;
+
+        setMessage(
+          "INTERCEPTION FAILED! T-"+t.id+" MISSED",
+          true
+        );
+
+        beep(300,.3);
+
+      }
+
+      updateInterface();
+
+    } else {
+
+      remaining.push(m);
+
+    }
+
+  });
+
+  missiles=remaining;
+
+}
+
+// ======================================
+// RANGE CONTROL
+// ======================================
+
+document.getElementById("rangeSelect").onchange=function(){
+
+  range=Number(this.value);
+
+  if(selected!==null) {
+
+    const t=getTarget(selected);
+
+    if(!t || t.distance>range) {
+
+      selected=null;
+      mode="SEARCH";
+
+    }
+
+  }
+
+  updateInterface();
+
+  setMessage("RANGE SET TO "+range+" KM");
+
+};
+
+// ======================================
+// ADD / REMOVE TARGET
+// ======================================
+
+document.getElementById("addBtn").onclick=()=>{
+
+  addTarget();
+
+  setMessage("NEW CONTACT DETECTED");
+
+};
+
+document.getElementById("removeBtn").onclick=()=>{
+
+  if(selected===null) {
+
+    setMessage("NO TARGET SELECTED",true);
+    return;
+
+  }
+
+  const id=selected;
+
+  targets=targets.filter(t=>t.id!==id);
+
+  missiles=missiles.filter(m=>m.targetId!==id);
+
+  selected=null;
+  mode="SEARCH";
+
+  updateInterface();
+
+  setMessage("TARGET REMOVED");
+
+};
+
+// ======================================
+// SOUND
+// ======================================
+
+function beep(frequency=750,duration=.12) {
+
+  if(!soundEnabled) return;
+
+  try {
+
+    if(!audioContext) {
+
+      audioContext=new(
+        window.AudioContext||
+        window.webkitAudioContext
+      )();
+
+    }
+
+    if(audioContext.state==="suspended") {
+      audioContext.resume();
+    }
+
+    const osc=audioContext.createOscillator();
+
+    const gain=audioContext.createGain();
+
+    osc.frequency.value=frequency;
+    osc.type="sine";
+
+    gain.gain.value=.07;
+
+    osc.connect(gain);
+    gain.connect(audioContext.destination);
+
+    osc.start();
+
+    osc.stop(audioContext.currentTime+duration);
+
+  } catch(e) {}
+
+}
+
+document.getElementById("soundBtn").onclick=()=>{
+
+  soundEnabled=!soundEnabled;
+
+  document.getElementById("soundBtn").textContent=
+    soundEnabled?"SOUND: ON":"SOUND: OFF";
+
+  if(soundEnabled) beep(850,.15);
+
+};
+
+// ======================================
+// RESET
+// ======================================
+
+document.getElementById("resetBtn").onclick=()=>{
+
+  initializeTargets();
+
+  missiles=[];
+
+  ammo=maxAmmo;
+
+  destroyedCount=0;
+  launchCount=0;
+  hitCount=0;
+  missCount=0;
+
+  updateInterface();
+
+  setMessage("SYSTEM RESET COMPLETE","success");
+
+};
+
+// ======================================
+// MESSAGE
+// ======================================
+
+function setMessage(message,type="normal") {
+
+  const box=document.getElementById("alert");
+
+  box.textContent=message;
+
+  box.classList.remove("warning","success");
+
+  if(type===true || type==="warning") {
+    box.classList.add("warning");
+  }
+
+  if(type==="success") {
+    box.classList.add("success");
+  }
+}
+
+// ======================================
+// MAIN LOOP
+// ======================================
+
+function animate(timestamp) {
+
+  const dt=lastTime?
+    Math.min((timestamp-lastTime)/1000,.05):0;
+
+  lastTime=timestamp;
+
+  sweep+=dt*1.2;
+
+  if(sweep>Math.PI*2) {
+    sweep-=Math.PI*2;
+  }
+
+  updateTargets(dt);
+
+  updateMissiles(dt);
+
+  drawRadar();
+
+  if(timestamp-lastUIUpdate>180) {
+
+    updateInterface();
+
+    lastUIUpdate=timestamp;
+
+  }
+
+  requestAnimationFrame(animate);
+
+}
+
+// ======================================
+// START
+// ======================================
+
+initializeTargets();
+
+updateInterface();
+
+requestAnimationFrame(animate);
+
+</script>
+
+</body>
+</html>
